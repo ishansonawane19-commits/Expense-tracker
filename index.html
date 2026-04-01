@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BudgetApp" />
+  <meta name="theme-color" content="#0f1117" />
+  <meta name="description" content="Personal expense tracker with buckets, food budget, eggs, oats and gym split" />
+
+  <title>Budget Tracker</title>
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Apple touch icons (iOS home screen) -->
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: #0f1117; overflow-x: hidden; }
+    body { overscroll-behavior-y: none; }
+    #root { height: 100%; }
+
+    /* Safe area insets for notch/home bar */
+    .app-wrapper {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Scrollbar hide for horizontal scroll areas */
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; }
+
+    /* Prevent text selection on buttons */
+    button { user-select: none; -webkit-user-select: none; }
+
+    /* Google Font */
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+    /* Loading screen */
+    #loading {
+      position: fixed; inset: 0; background: #0f1117;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 9999; gap: 16px;
+    }
+    #loading svg { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.95)} }
+    #loading p { color: #6b7280; font-family: 'DM Sans', sans-serif; font-size: 14px; }
+
+    /* Install banner */
+    #install-banner {
+      display: none; position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+      background: #1e2235; border: 1px solid #6366f1; border-radius: 14px;
+      padding: 12px 18px; z-index: 500; width: calc(100% - 32px); max-width: 400px;
+      font-family: 'DM Sans', sans-serif; color: #e8eaf0;
+      box-shadow: 0 8px 32px #00000066;
+    }
+    #install-banner.show { display: flex; align-items: center; gap: 12px; }
+    #install-banner p { flex: 1; font-size: 13px; line-height: 1.4; }
+    #install-banner p strong { color: #6366f1; }
+    #install-banner button {
+      background: #6366f1; border: none; border-radius: 8px;
+      color: #fff; font-weight: 700; font-size: 13px; padding: 8px 14px; cursor: pointer;
+      white-space: nowrap;
+    }
+    #install-dismiss {
+      background: none !important; color: #6b7280 !important; padding: 4px !important;
+      font-size: 18px !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading screen -->
+  <div id="loading">
+    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="64" height="64" rx="16" fill="#1a1d2e"/>
+      <polygon points="32,8 10,22 54,22" fill="#6366f1"/>
+      <rect x="8" y="25" width="48" height="28" rx="5" fill="none" stroke="#6366f1" stroke-width="3"/>
+      <circle cx="46" cy="39" r="4" fill="#6366f1"/>
+    </svg>
+    <p>Loading Budget Tracker…</p>
+  </div>
+
+  <!-- App root -->
+  <div id="root"></div>
+
+  <!-- Install prompt banner -->
+  <div id="install-banner">
+    <p>📲 <strong>Install Budget Tracker</strong> on your home screen for offline access</p>
+    <button id="install-btn">Install</button>
+    <button id="install-dismiss">✕</button>
+  </div>
+
+  <!-- React + Babel from CDN (cached by service worker after first load) -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Load and transpile app -->
+  <script>
+    // Make React hooks available globally (needed since we stripped imports)
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // Load app.js as JSX via Babel standalone
+    fetch('./app.js')
+      .then(r => r.text())
+      .then(code => {
+        const transformed = Babel.transform(code, {
+          presets: ['react'],
+          filename: 'app.js'
+        }).code;
+        const script = document.createElement('script');
+        script.textContent = transformed;
+        document.body.appendChild(script);
+        document.getElementById('loading').style.display = 'none';
+      })
+      .catch(err => {
+        document.getElementById('loading').innerHTML =
+          '<p style="color:#f87171;font-family:sans-serif;padding:20px;text-align:center">Failed to load app.<br>Make sure you\'re running from a local server.<br><small>' + err.message + '</small></p>';
+      });
+  </script>
+
+  <!-- Service Worker registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then(reg => {
+          console.log('SW registered:', reg.scope);
+        }).catch(err => console.warn('SW failed:', err));
+      });
+    }
+
+    // PWA install prompt
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      // Show banner after 3 seconds
+      setTimeout(() => {
+        const banner = document.getElementById('install-banner');
+        if (banner) banner.classList.add('show');
+      }, 3000);
+    });
+
+    document.getElementById('install-btn').addEventListener('click', () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => {
+          deferredPrompt = null;
+          document.getElementById('install-banner').classList.remove('show');
+        });
+      }
+    });
+
+    document.getElementById('install-dismiss').addEventListener('click', () => {
+      document.getElementById('install-banner').classList.remove('show');
+    });
+
+    // iOS Safari: show manual install instruction since it doesn't support beforeinstallprompt
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.navigator.standalone;
+    if (isIOS && !isStandalone) {
+      setTimeout(() => {
+        const banner = document.getElementById('install-banner');
+        banner.querySelector('p').innerHTML = '📲 To install: tap <strong>Share</strong> → <strong>Add to Home Screen</strong>';
+        banner.querySelector('#install-btn').style.display = 'none';
+        banner.classList.add('show');
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
